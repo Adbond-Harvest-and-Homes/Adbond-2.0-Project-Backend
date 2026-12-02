@@ -164,10 +164,17 @@ class TransactionController extends Controller
                 'columns' => ['id', 'client', 'email', 'receipt_no', 'receipt_url', 'amount', 'status', 'created_at', 'project', 'project type', 'package', 'method', 'payment plan'],
             ];
 
+            $type = $request->query('type', 'excel');
+            if (!in_array($type, ['excel', 'pdf'])) return Utilities::error402("Valid types are: excel, pdf");
+
             try {
                 $this->userActivityLogService->log(Auth::user(), "Exported Transactions ({$fromDate} to {$toDate})");
             } catch (\Exception $e) {
                 Utilities::logStuff("An error occurred while trying to log user activity: " . $e->getMessage());
+            }
+
+            if ($type === 'pdf') {
+                return $this->transactionService->exportToPDF($transactions, "Payment Receipts ({$fromDate} to {$toDate})", $headingConfig);
             }
 
             return $this->transactionService->exportToExcel($transactions, $headingConfig);

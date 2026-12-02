@@ -4,6 +4,9 @@
 <head>
     <title>Packages Export</title>
     <style>
+        @page {
+            size: landscape;
+        }
         body {
             font-family: 'DejaVu Sans', sans-serif;
         }
@@ -33,7 +36,7 @@
     </style>
 </head>
 <body>
-    <h2>{{ $name }} Transactions</h2>
+    <h2>{{ $name }}</h2>
     <div class="export-date">Generated on: {{ now()->format('F j, Y') }}</div>
     
     <table>

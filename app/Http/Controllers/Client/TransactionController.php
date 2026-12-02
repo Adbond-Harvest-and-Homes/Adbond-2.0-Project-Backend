@@ -106,7 +106,7 @@ class TransactionController extends Controller
             $transactions = [$transaction];
             $transactions = collect($transactions);
 
-            return $this->transactionService->exportToPDF($transactions, Auth::guard("client")->user()->full_name);
+            return $this->transactionService->exportToPDF($transactions, Auth::guard("client")->user()->full_name . ' Transactions');
 
         } catch (\Exception $e) {
             return Utilities::error($e, 'An error occurred during export');
