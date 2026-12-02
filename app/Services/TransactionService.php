@@ -65,6 +65,9 @@ class TransactionService
             });
         });
         if(isset($filter['paymentMethod'])) $query = $query->where("payment_mode_id", $filter['paymentMethod']);
+        if(!empty($filter['completedOrOneOff'])) $query = $query->whereHas('purchase', function($query1) {
+            $query1->where("is_installment", 0)->orWhere("completed", 1);
+        });
         if($this->count) return $query->count();
         if($this->all) return $query->orderBy("created_at", "DESC")->get();
 

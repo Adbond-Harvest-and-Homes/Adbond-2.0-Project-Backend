@@ -140,7 +140,9 @@ class TransactionController extends Controller
                 return Utilities::error402("Dates must be in Y-m-d format");
             }
 
-            $filter = ['fromDate' => $fromDate, 'toDate' => $toDate];
+            // Only one-off payments, and installment payments that fully completed their order -
+            // excludes in-progress installment deposits.
+            $filter = ['fromDate' => $fromDate, 'toDate' => $toDate, 'completedOrOneOff' => true];
 
             // Default to confirmed (receipted) payments only, unless a status is explicitly requested
             $status = 1;
