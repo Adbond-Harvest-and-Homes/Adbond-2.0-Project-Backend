@@ -157,11 +157,11 @@ class TransactionController extends Controller
 
             $this->transactionService->filters = $filter;
             $this->transactionService->all = true;
-            $transactions = $this->transactionService->transactions(['client', 'purchase.package.project.projectType', 'paymentMode']);
+            $transactions = $this->transactionService->transactions(['client', 'purchase.package.project.projectType', 'paymentMode', 'paymentReceipt']);
 
             $headingConfig = [
-                'headings' => ['Receipt No', 'Client', 'Email', 'Amount', 'Status', 'Date', 'Project', 'Project Type', 'Package', 'Method', 'Payment Plan'],
-                'columns' => ['receipt_no', 'client', 'email', 'amount', 'status', 'created_at', 'project', 'project type', 'package', 'method', 'payment plan'],
+                'headings' => ['Row ID', 'Client', 'Email', 'Receipt No', 'Receipt Link', 'Amount', 'Status', 'Date', 'Project', 'Project Type', 'Package', 'Method', 'Payment Plan'],
+                'columns' => ['id', 'client', 'email', 'receipt_no', 'receipt_url', 'amount', 'status', 'created_at', 'project', 'project type', 'package', 'method', 'payment plan'],
             ];
 
             try {

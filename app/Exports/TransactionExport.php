@@ -65,6 +65,12 @@ class TransactionExport implements FromCollection, WithHeadings, WithMapping, Wi
         $mappedData = [];
         foreach ($this->headingConfig['columns'] as $column) {
             switch ($column) {
+                case 'id':
+                    $mappedData[] = $transaction->id;
+                    break;
+                case 'receipt_url':
+                    $mappedData[] = $transaction->paymentReceipt?->secure_url ?? $transaction->paymentReceipt?->url ?? 'Not generated yet';
+                    break;
                 case 'amount':
                     $mappedData[] = 'N'.number_format($transaction->amount);
                     break;
