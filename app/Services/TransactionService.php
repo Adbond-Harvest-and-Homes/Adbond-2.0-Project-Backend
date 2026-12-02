@@ -65,9 +65,20 @@ class TransactionService
             });
         });
         if(isset($filter['paymentMethod'])) $query = $query->where("payment_mode_id", $filter['paymentMethod']);
-        if(!empty($filter['completedOrOneOff'])) $query = $query->whereIn("purchase_id", function($sub) {
-            $sub->select("id")->from("orders")->where(function($q) {
-                $q->where("is_installment", 0)->orWhere("completed", 1);
+        if(!empty($filter['completedOrOneOff'])) $query = $query->where(function($q) {
+            // One-off orders - keep every (confirmed) payment, there's normally just one anyway.
+            $q->whereIn("purchase_id", function($sub) {
+                $sub->select("id")->from("orders")->where("is_installment", 0);
+            })
+            // Completed installment orders - keep only the final confirmed payment that
+            // actually completed them, not every earlier in-progress deposit.
+            ->orWhere(function($q2) {
+                $q2->whereIn("purchase_id", function($sub) {
+                    $sub->select("id")->from("orders")->where("is_installment", 1)->where("completed", 1);
+                })->whereRaw(
+                    "payments.id = (select max(p2.id) from payments p2 where p2.purchase_id = payments.purchase_id and p2.purchase_type = ? and p2.confirmed = 1)",
+                    [Order::$type]
+                );
             });
         });
         if($this->count) return $query->count();
