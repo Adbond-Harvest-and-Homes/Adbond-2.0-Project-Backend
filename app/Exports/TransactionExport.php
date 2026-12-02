@@ -86,6 +86,12 @@ class TransactionExport implements FromCollection, WithHeadings, WithMapping, Wi
                 case 'receipt_no':
                     $mappedData[] = $transaction->receipt_no;
                     break;
+                case 'client':
+                    $mappedData[] = trim(($transaction->client->firstname ?? '').' '.($transaction->client->lastname ?? ''));
+                    break;
+                case 'email':
+                    $mappedData[] = $transaction->client->email ?? '';
+                    break;
                 case 'payment plan':
                     $mappedData[] = ($transaction->purchase && $transaction->purchase_type==Order::$type && $transaction->purchase?->is_installment==1) ?  PackagePaymentOption::INSTALLMENT->value : PackagePaymentOption::ONE_OFF->value;
                     break;

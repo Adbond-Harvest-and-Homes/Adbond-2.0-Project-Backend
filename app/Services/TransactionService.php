@@ -3,6 +3,7 @@
 namespace app\Services;
 
 use PDF;
+use Maatwebsite\Excel\Facades\Excel;
 use app\Notifications\APIPasswordResetNotification;
 use app\Exceptions\UserNotFoundException;
 
@@ -20,6 +21,7 @@ class TransactionService
 {
     public $clientId = null;
     public $count = null;
+    public $all = null;
     public $filters = [];
     public $user = null;
 
@@ -51,6 +53,8 @@ class TransactionService
             });
         });
         if(isset($filter['date'])) $query = $query->whereDate("created_at", $filter['date']);
+        if(isset($filter['fromDate'])) $query = $query->whereDate("created_at", ">=", $filter['fromDate']);
+        if(isset($filter['toDate'])) $query = $query->whereDate("created_at", "<=", $filter['toDate']);
         if(isset($filter['projectType'])) $query = $query->whereHas('purchase', function($query1) use($filter) {
             $query1->whereHas('package', function($query2) use($filter) {
                 $query2->whereHas('project', function($query3) use($filter) {
@@ -62,6 +66,7 @@ class TransactionService
         });
         if(isset($filter['paymentMethod'])) $query = $query->where("payment_mode_id", $filter['paymentMethod']);
         if($this->count) return $query->count();
+        if($this->all) return $query->orderBy("created_at", "DESC")->get();
 
         if($perPage==null) $perPage=config('pagination.PER_PAGE');
         // dd($perPage);
@@ -115,6 +120,14 @@ class TransactionService
         // );
         
         // dd($sql);
+    }
+
+    public function exportToExcel($transactions, $headingConfig = null)
+    {
+        return Excel::download(
+            new TransactionExport($transactions, $headingConfig),
+            'transactions-' . now()->format('Y-m-d') . '.xlsx'
+        );
     }
 
     public function exportToPDF($transactions, $clientName, $headingConfig = null)

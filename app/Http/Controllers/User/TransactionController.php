@@ -128,6 +128,54 @@ class TransactionController extends Controller
         ], $page, $perPage, $defaultTotal);
     }
 
+    public function export(Request $request)
+    {
+        try {
+            $this->applyTransactionRestrictions();
+
+            $fromDate = $request->query('from');
+            $toDate = $request->query('to');
+            if (!$fromDate || !$toDate) return Utilities::error402("Both 'from' and 'to' dates are required (format: Y-m-d)");
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $toDate)) {
+                return Utilities::error402("Dates must be in Y-m-d format");
+            }
+
+            $filter = ['fromDate' => $fromDate, 'toDate' => $toDate];
+
+            // Default to confirmed (receipted) payments only, unless a status is explicitly requested
+            $status = 1;
+            if ($request->query('status')) {
+                $validStatuses = ['pending', 'successful', 'failed'];
+                if (!in_array($request->query('status'), $validStatuses)) return Utilities::error402("Valid Statuses are: " . implode(', ', $validStatuses));
+                $status = match ($request->query('status')) {
+                    'pending' => null,
+                    'successful' => 1,
+                    'failed' => 0,
+                };
+            }
+            $filter['status'] = $status;
+
+            $this->transactionService->filters = $filter;
+            $this->transactionService->all = true;
+            $transactions = $this->transactionService->transactions(['client', 'purchase.package.project.projectType', 'paymentMode']);
+
+            $headingConfig = [
+                'headings' => ['Receipt No', 'Client', 'Email', 'Amount', 'Status', 'Date', 'Project', 'Project Type', 'Package', 'Method', 'Payment Plan'],
+                'columns' => ['receipt_no', 'client', 'email', 'amount', 'status', 'created_at', 'project', 'project type', 'package', 'method', 'payment plan'],
+            ];
+
+            try {
+                $this->userActivityLogService->log(Auth::user(), "Exported Transactions ({$fromDate} to {$toDate})");
+            } catch (\Exception $e) {
+                Utilities::logStuff("An error occurred while trying to log user activity: " . $e->getMessage());
+            }
+
+            return $this->transactionService->exportToExcel($transactions, $headingConfig);
+        } catch (\Exception $e) {
+            return Utilities::error($e, 'An error occurred during export');
+        }
+    }
+
     public function transaction($transactionId)
     {
         if (!is_numeric($transactionId) || !ctype_digit($transactionId)) return Utilities::error402("Invalid parameter transactionID");
