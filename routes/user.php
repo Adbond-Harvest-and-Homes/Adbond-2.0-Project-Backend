@@ -330,6 +330,7 @@ Route::group(['middleware' => 'userAuth', 'prefix' => '/user', 'namespace' => 'U
         Route::get('', [UserClientController::class, "index"]);
         Route::post('/add', [UserClientController::class, "addClient"]);
         Route::get('/export', [UserClientController::class, "export"]);
+        Route::post('/export_summary_by_emails', [UserClientController::class, "exportSummaryByEmails"]);
         Route::get('/{clientId}', [UserClientController::class, "show"]);
         Route::post('/{clientId}', [UserClientController::class, "update"]);
         Route::patch('/{clientId}/email', [UserClientController::class, "updateEmail"]);

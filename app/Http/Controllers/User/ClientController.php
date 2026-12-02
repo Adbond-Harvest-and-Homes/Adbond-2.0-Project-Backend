@@ -14,10 +14,14 @@ use app\Http\Resources\ClientSummaryResource;
 use app\Http\Requests\User\UpdateClient;
 use app\Http\Requests\User\UpdateClientEmail;
 use app\Http\Requests\User\AddClient;
+use app\Http\Requests\User\LookupClientsSummary;
 
 use app\Services\ClientService;
 use app\Services\FileService;
 use app\Services\UserActivityLogService;
+
+use app\Exports\ClientSummaryByEmailExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 use app\Models\Client;
 use app\Models\User;
@@ -177,6 +181,60 @@ class ClientController extends Controller
             }
 
             return Utilities::ok(new ClientResource($client));
+        } catch (\Exception $e) {
+            return Utilities::error($e, 'An error occurred while trying to process the request, Please try again later or contact support');
+        }
+    }
+
+    public function exportSummaryByEmails(LookupClientsSummary $request)
+    {
+        try {
+            $this->applyClientRestrictions();
+
+            $emails = array_map(fn($e) => strtolower(trim($e)), $request->validated('emails'));
+
+            $clients = Client::with(['orders.package.project', 'orders.paymentStatus'])
+                ->whereIn(DB::raw('LOWER(email)'), $emails)
+                ->get()
+                ->keyBy(fn($client) => strtolower($client->email));
+
+            $rows = [];
+            foreach ($emails as $email) {
+                $client = $clients->get($email);
+
+                if (!$client) {
+                    $rows[] = [$email, 'NOT FOUND IN SYSTEM', '', '', '', '', '', '', '', ''];
+                    continue;
+                }
+
+                if ($client->orders->isEmpty()) {
+                    $rows[] = [$email, $client->full_name, 'No orders/assets found', '', '', '', '', '', '', ''];
+                    continue;
+                }
+
+                foreach ($client->orders as $order) {
+                    $rows[] = [
+                        $email,
+                        $client->full_name,
+                        $order->package?->project?->name,
+                        $order->package?->name,
+                        $order->amount_payable,
+                        $order->amount_payed,
+                        $order->balance,
+                        $order->is_installment ? 'installment' : 'one-off',
+                        $order->paymentStatus?->name,
+                        $order->order_date,
+                    ];
+                }
+            }
+
+            try {
+                $this->activityLogService->log(Auth::user(), "Exported Client Summary by Email list (" . count($emails) . " emails)");
+            } catch (\Exception $e) {
+                Utilities::logStuff("An error occurred while trying to log user activity: " . $e->getMessage());
+            }
+
+            return Excel::download(new ClientSummaryByEmailExport($rows), 'client-summary-' . now()->format('Y-m-d') . '.xlsx');
         } catch (\Exception $e) {
             return Utilities::error($e, 'An error occurred while trying to process the request, Please try again later or contact support');
         }
