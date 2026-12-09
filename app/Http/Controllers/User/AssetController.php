@@ -85,7 +85,7 @@ class AssetController extends Controller
         if($request->query('date')) $filter["date"] = $request->query('date');
         
         $this->assetService->filter = $filter;
-        $assets = $this->assetService->assets(['client'], $offset, $perPage);
+        $assets = $this->assetService->assets(array_merge(['client'], AssetResource::eagerLoads()), $offset, $perPage);
 
         // Get Count
         $this->assetService->count = true;

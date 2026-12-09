@@ -56,7 +56,7 @@ class AssetController extends Controller
         if($request->query('date')) $filter["date"] = $request->query('date');
         
         $this->clientPackageService->filter = $filter;
-        $assets = $this->clientPackageService->clientAssets(Auth::guard('client')->user()->id, ['package.media'], $offset, $perPage);
+        $assets = $this->clientPackageService->clientAssets(Auth::guard('client')->user()->id, array_merge(['package.media'], AssetResource::eagerLoads()), $offset, $perPage);
 
         // Get Count
         $this->clientPackageService->count = true;
