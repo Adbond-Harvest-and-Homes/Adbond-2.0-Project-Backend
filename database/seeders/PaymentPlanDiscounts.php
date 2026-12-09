@@ -30,8 +30,10 @@ class PaymentPlanDiscounts extends Seeder
                 ["duration" => 24, "discount" => 0,  "interest" => 20],
             ],
             ProjectTypeEnum::AGRO->value => [
-                ["duration" => 0,  "discount" => 10, "interest" => 0],
-                ["duration" => 3,  "discount" => 10, "interest" => 0],
+                // Outright and 3 months: plain price. The outright row must stay (at 0%), or
+                // Agro outright would fall back to the general full-payment discount.
+                ["duration" => 0,  "discount" => 0,  "interest" => 0],
+                ["duration" => 3,  "discount" => 0,  "interest" => 0],
                 ["duration" => 6,  "discount" => 0,  "interest" => 5],
                 ["duration" => 12, "discount" => 0,  "interest" => 10],
             ],
