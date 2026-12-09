@@ -14,7 +14,7 @@ class Identifications extends Seeder
      */
     public function run(): void
     {
-        $identifications = ["BVN", "NIN", "International Passport", "Drivers License"];
+        $identifications = ["BVN", "NIN", "International Passport", "Drivers License", "Voters Card"];
 
         foreach($identifications as $idName) {
             Identification::firstOrCreate(["name" => $idName]);
