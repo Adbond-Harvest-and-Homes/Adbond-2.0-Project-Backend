@@ -60,7 +60,7 @@ class UtilityService
 
     public function identifications()
     {
-        return Identification::all();
+        return Identification::where('active', true)->get();
     }
 
     public function VirtualStaffCategories()
