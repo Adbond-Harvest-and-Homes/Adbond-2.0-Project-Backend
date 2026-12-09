@@ -4,8 +4,11 @@ namespace app\Services;
 
 use app\Models\Discount;
 use app\Models\InstallmentDiscount;
+use app\Models\ProjectType;
 
 use app\Enums\DiscountType;
+use app\Enums\PackageType;
+use app\Enums\Measurement;
 
 use app\Helpers;
 
@@ -56,11 +59,44 @@ class DiscountService
      */
     public function plansForPackage($package)
     {
+        // Bonds are priced with the bond discounts, not category plans
+        if ($package?->type == PackageType::BOND->value) return $this->getGeneralInstallmentDurations();
+
         $projectTypeId = $package?->project?->project_type_id;
-        if ($this->categoryHasPlans($projectTypeId)) {
-            return InstallmentDiscount::with("projectType")->where("project_type_id", $projectTypeId)->orderBy("duration", "ASC")->get();
+        if (!$this->categoryHasPlans($projectTypeId)) return $this->getGeneralInstallmentDurations();
+
+        $plans = InstallmentDiscount::with("projectType")->where("project_type_id", $projectTypeId)->orderBy("duration", "ASC")->get();
+
+        // A category with no outright plan is priced outright with the general full-payment
+        // discount (see OrderService::getPayable): list that as its outright option.
+        if (!$plans->contains('duration', InstallmentDiscount::OUTRIGHT)) {
+            $plans->prepend($this->outrightFromFullPayment($package, $projectTypeId));
         }
-        return $this->getGeneralInstallmentDurations();
+        return $plans;
+    }
+
+    /**
+     * An unsaved outright plan showing the general full-payment discount, as getPayable applies it:
+     * only to non-investment packages. A fixed-amount discount goes in discount_amount.
+     */
+    private function outrightFromFullPayment($package, $projectTypeId): InstallmentDiscount
+    {
+        $plan = new InstallmentDiscount([
+            "project_type_id" => $projectTypeId,
+            "duration" => InstallmentDiscount::OUTRIGHT,
+            "discount" => 0,
+            "interest" => 0,
+        ]);
+        $fullPayment = ($package?->type == PackageType::NON_INVESTMENT->value) ? Discount::fullPayment() : null;
+        if ($fullPayment) {
+            if ($fullPayment->discount_measurement == Measurement::FIXED->value) {
+                $plan->discount_amount = $fullPayment->discount;
+            } else {
+                $plan->discount = $fullPayment->discount;
+            }
+        }
+        $plan->setRelation("projectType", ProjectType::find($projectTypeId));
+        return $plan;
     }
 
     public function getBondDiscounts()

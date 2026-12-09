@@ -10,6 +10,13 @@ use app\Http\Resources\FileResource;
 use app\Http\Resources\ClientBriefResource;
 use app\Http\Resources\ClientBondResource;
 use app\Http\Resources\FamilyMemberResource;
+use app\Http\Resources\OrderDiscountResource;
+
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+
+use app\Models\Order;
+use app\Models\ClientInvestment;
+use app\Models\ClientBond;
 
 use app\Enums\ClientPackageOrigin;
 
@@ -47,6 +54,8 @@ class AssetResource extends JsonResource
             "paymentPlan" => $this->paymentPlan(),
             "amountPerInstallment" => $this->installmentAmount(),
             "installmentCount" => $this->installmentCount(),
+            "discounts" => OrderDiscountResource::collection($this->underlyingOrder()?->discounts ?? collect()),
+            "interest" => $this->interest(),
             "requestedSwitch" => $this->requestedSwitch(),
             "valuation" => ($this->package) ? $this->package->amount * $this->units : null,
             "nextPaymentDate" => $this->payment_due_date,
@@ -71,6 +80,47 @@ class AssetResource extends JsonResource
     //         $package = $this->purchase->order
     //     }
     // }
+
+    /**
+     * Relations to eager load on a list of assets so discounts don't cost a query per row.
+     */
+    public static function eagerLoads(): array
+    {
+        return [
+            'purchase' => function (MorphTo $morphTo) {
+                $morphTo->morphWith([
+                    Order::class => ['discounts'],
+                    ClientInvestment::class => ['order.discounts'],
+                    ClientBond::class => ['order.discounts'],
+                ]);
+            },
+        ];
+    }
+
+    /**
+     * The order behind the asset: the purchase itself for an order, else the purchase's order.
+     * Offers have none.
+     */
+    private function underlyingOrder()
+    {
+        if ($this->origin == ClientPackageOrigin::ORDER->value) return $this->purchase;
+        if ($this->origin == ClientPackageOrigin::INVESTMENT->value || $this->origin == ClientPackageOrigin::BOND->value) {
+            return $this->purchase?->order;
+        }
+        return null;
+    }
+
+    /**
+     * Interest from the payment plan, same shape as OrderResource: null when there is none,
+     * which includes every order placed before payment-plan interest existed.
+     */
+    private function interest()
+    {
+        $order = $this->underlyingOrder();
+        return ($order?->interest_percentage)
+            ? ["percentage" => $order->interest_percentage, "amount" => $order->interest_amount]
+            : null;
+    }
 
     private function documentFiles()
     {

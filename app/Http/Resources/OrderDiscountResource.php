@@ -20,6 +20,8 @@ class OrderDiscountResource extends JsonResource
             "id" => $this->id,
             "type" => $this->type,
             "discount" => $this->discount,
+            // Naira taken off by this discount
+            "amount" => $this->amount,
             "description" => $this->description,
             "order" => new OrderResource($this->whenLoaded("order"))
         ];

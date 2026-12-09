@@ -35,7 +35,7 @@ class DashboardController extends Controller
         try{
             $this->transactionService->clientId = Auth::guard('client')->user()->id;
             $assetSummary = $this->assetService->clientAssetSummary(Auth::guard('client')->user()->id);
-            $assets = $this->assetService->clientAssets(Auth::guard('client')->user()->id);
+            $assets = $this->assetService->clientAssets(Auth::guard('client')->user()->id, AssetResource::eagerLoads());
             $projects = $this->projectService->activeProjects(['projectType'], 0, 10);
             $transactions = $this->transactionService->transactions([], 0, 10);
             return [

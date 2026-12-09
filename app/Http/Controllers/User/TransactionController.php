@@ -87,7 +87,7 @@ class TransactionController extends Controller
         }
         $this->transactionService->filters = $filter;
 
-        $transactions = $this->transactionService->transactions(['client'], $offset, $perPage);
+        $transactions = $this->transactionService->transactions(array_merge(['client'], TransactionResource::eagerLoads()), $offset, $perPage);
         // $pending = $transactions->filter(fn($transaction) => $transaction->confirmed === null);
         // $successful = $transactions->filter(fn($transaction) => $transaction->confirmed == 1);
         // $failed = $transactions->filter(fn($transaction) => $transaction->confirmed == 0);

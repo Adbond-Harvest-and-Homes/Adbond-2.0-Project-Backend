@@ -12,6 +12,8 @@ use app\Models\Payment;
 
 use app\Http\Resources\ClientBriefResource;
 use app\Http\Resources\FileResource;
+use app\Http\Resources\OrderDiscountResource;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class TransactionResource extends JsonResource
 {
@@ -40,7 +42,29 @@ class TransactionResource extends JsonResource
             "evidence" => new FileResource($this->paymentEvidence),
             "date" => $this->created_at->format('F j, Y'),
             "plan" => ($this->purchase && $this->purchase_type==Order::$type && $this->purchase?->is_installment==1) ?  PackagePaymentOption::INSTALLMENT->value : PackagePaymentOption::ONE_OFF->value,
+            // The order's discounts and payment-plan interest (same shape as OrderResource); empty/null for offers
+            "discounts" => OrderDiscountResource::collection($this->order()?->discounts ?? collect()),
+            "interest" => ($this->order()?->interest_percentage)
+                ? ["percentage" => $this->order()->interest_percentage, "amount" => $this->order()->interest_amount]
+                : null,
         ];
+    }
+
+    /**
+     * Relations to eager load on a list of transactions so discounts don't cost a query per row.
+     */
+    public static function eagerLoads(): array
+    {
+        return [
+            'purchase' => function (MorphTo $morphTo) {
+                $morphTo->morphWith([Order::class => ['discounts']]);
+            },
+        ];
+    }
+
+    private function order()
+    {
+        return ($this->purchase_type == Order::$type) ? $this->purchase : null;
     }
 
     private function isNewPayment()
