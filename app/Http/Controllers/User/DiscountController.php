@@ -85,9 +85,10 @@ class DiscountController extends Controller
         );
     }
 
-    public function installments()
+    public function installments(Request $request)
     {
-        $installments = $this->discountService->getInstallmentDurations();
+        // Optional ?projectTypeId= to list one category's plans
+        $installments = $this->discountService->getInstallmentDurations($request->query('projectTypeId'));
 
         return Utilities::ok(InstallmentDiscountResource::collection($installments));
     }
@@ -129,9 +130,10 @@ class DiscountController extends Controller
         return Utilities::ok(InstallmentDiscountResource::collection($installments));
     }
 
-    public function deleteInstallment($duration)
+    public function deleteInstallment(Request $request, $duration)
     {
-        $installment = $this->discountService->getInstallmentDuration($duration);
+        // Optional ?projectTypeId= to delete a category's plan; without it, the general plan
+        $installment = $this->discountService->getInstallmentDuration($duration, $request->query('projectTypeId'));
         if (!$installment) return Utilities::error402("Could not find this installment duration");
 
         $this->discountService->delete($installment);

@@ -15,6 +15,7 @@ use app\Services\PromoCodeService;
 use app\Services\PromoService;
 use app\Services\PackageService;
 use app\Services\FamilyMemberService;
+use app\Services\DiscountService;
 
 use app\Http\Resources\FamilyMemberResource;
 
@@ -30,9 +31,11 @@ class OrderController extends Controller
     private $promoService;
     private $packageService;
     private $familyMemberService;
+    private $discountService;
 
     public function __construct()
     {
+        $this->discountService = new DiscountService;
         $this->orderService = new OrderService;
         $this->packageService = new PackageService;
         $this->promoCodeService = new PromoCodeService;
@@ -64,6 +67,20 @@ class OrderController extends Controller
 
             if ($package->available_units < $data['units']) return Utilities::error402("Available Units is not up to " . $data['units']);
 
+            // Categories with their own payment plans (Land, Agro, Homes): only those installment plans can be chosen
+            $projectTypeId = $package->project?->project_type_id;
+            if ($data['isInstallment'] && $package->type != PackageType::BOND->value && $this->discountService->categoryHasPlans($projectTypeId)) {
+                $duration = (int)($data['installmentCount'] ?? 0);
+                $plan = ($duration > 0) ? $this->discountService->getInstallmentDuration($duration, $projectTypeId) : null;
+                if (!$plan) {
+                    $available = $this->discountService->plansForPackage($package)
+                        ->where('duration', '>', 0)
+                        ->map(fn ($p) => $p->duration . " Months")
+                        ->implode(", ");
+                    return Utilities::error402("This installment plan is not available for this package. Available plans: " . $available);
+                }
+            }
+
             $promoCodeDiscount = null;
             if (isset($data['promoCode'])) {
                 $res = $this->promoCodeService->validatePromoCode($data['promoCode'], $package);
@@ -77,7 +94,7 @@ class OrderController extends Controller
 
             // $promoCodeDiscount = (isset($data['promoCode'])) ? $this->promoCodeService->validatePromoCode($data['promoCode'], $package)['discount'] : null;
             $promos = $this->promoService->getPromos($package, Auth::guard('client')->user());
-            $processingData = ["amount" => ($package->amount * $data['units']), "isInstallment" => $data['isInstallment'], "packageType" => $package->type];
+            $processingData = ["amount" => ($package->amount * $data['units']), "isInstallment" => $data['isInstallment'], "packageType" => $package->type, "projectTypeId" => $projectTypeId];
             if ($data['isInstallment']) $processingData['duration'] = $data['installmentCount'];
             $amountDetail = $this->orderService->getPayable($processingData, $promos, $promoCodeDiscount);
 

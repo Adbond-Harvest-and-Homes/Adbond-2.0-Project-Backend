@@ -80,6 +80,13 @@ class SaveOrderStage implements PaymentStage
             $data['paymentDueDate'] = now()->addMonths((int)$context->processedData['installmentCount']);
         }
         
+        // Interest from the chosen payment plan, if any
+        $interest = $context->processedData['amountDetail']['interest'] ?? null;
+        if ($interest) {
+            $data['interestPercentage'] = $interest['percentage'];
+            $data['interestAmount'] = $interest['amount'];
+        }
+
         if (isset($context->processedData['promoCode'])) {
             $promoCode = $this->promoCodeService->promoCode($context->processedData['promoCode']);
             $data['promoCodeId'] = $promoCode->id;

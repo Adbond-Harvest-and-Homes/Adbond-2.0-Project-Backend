@@ -31,6 +31,10 @@ class OrderResource extends JsonResource
             "amountPerInstallment" => $this->amount_per_installment,
             "balance" => $this->balance,
             "discounts" => OrderDiscountResource::collection($this->whenLoaded("discounts")),
+            "interest" => $this->interest_percentage ? [
+                "percentage" => $this->interest_percentage,
+                "amount" => $this->interest_amount
+            ] : null,
             "paymentStatus" => new PaymentStatusResource($this->whenLoaded("paymentStatus")),
             "orderDate" => $this->order_date,
             "paymentDueDate" => $this->payment_due_date,

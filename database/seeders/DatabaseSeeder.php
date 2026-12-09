@@ -52,6 +52,7 @@ class DatabaseSeeder extends Seeder
             new AgeGroupSeeder,
             new Banks,
             new ProjectTypes,
+            new PaymentPlanDiscounts,
             new Roles,
             new StaffTypes,
             // new States,

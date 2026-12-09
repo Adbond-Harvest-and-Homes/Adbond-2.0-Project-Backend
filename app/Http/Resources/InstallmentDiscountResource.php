@@ -16,7 +16,12 @@ class InstallmentDiscountResource extends JsonResource
     {
         return [
             "duration" => $this->duration,
-            "discount" => $this->discount
+            "isInstallment" => $this->duration > 0,
+            "label" => $this->duration > 0 ? $this->duration." Months" : "Outright",
+            "discount" => $this->discount,
+            "interest" => $this->interest ?? 0,
+            "projectTypeId" => $this->project_type_id,
+            "projectType" => $this->projectType?->name
         ];
     }
 }
