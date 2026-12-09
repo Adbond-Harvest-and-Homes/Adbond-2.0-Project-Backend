@@ -25,8 +25,12 @@ class UpdateInstallmentDiscount extends BaseRequest
         return [
             "installments" => "required|array",
             "installments.*" => "array",
-            "installments.*.duration" => "required|integer",
-            "installments.*.discount" => "required|numeric|max:100"
+            // Duration in months; 0 means outright (full) payment
+            "installments.*.duration" => "required|integer|min:0",
+            "installments.*.discount" => "required|numeric|min:0|max:100",
+            "installments.*.interest" => "nullable|numeric|min:0|max:100",
+            // Category (Land, Agro, Homes) the plan belongs to; leave out for a general plan
+            "installments.*.projectTypeId" => "nullable|integer|exists:project_types,id"
         ];
     }
 }

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Mail;
 use app\Models\Order;
 use app\Models\Discount;
 use app\Models\OrderDiscount;
+use app\Models\InstallmentDiscount;
 use app\Models\ProjectType;
 
 use app\Enums\OrderDiscountType;
@@ -63,7 +64,50 @@ class OrderService
         // the default payment-type discount (full-payment discount for one-off, installment
         // duration discount for installment) instead of stacking on top of it.
         $applyDefaultPaymentDiscount = !($promoCodeDiscount && array_key_exists('combineWithFullPaymentDiscount', $promoCodeDiscount) && $promoCodeDiscount['combineWithFullPaymentDiscount'] === false);
-        if ($data['packageType'] == PackageType::NON_INVESTMENT->value && !$data['isInstallment']) {
+        $interest = null;
+
+        // Categories (Land, Agro, Homes) with their own payment plans: the chosen plan sets the
+        // discount or interest, for investment and non-investment packages alike. Bonds keep their own discounts.
+        $discountService = new DiscountService;
+        $projectTypeId = $data['projectTypeId'] ?? null;
+        $usesCategoryPlans = $data['packageType'] != PackageType::BOND->value && $discountService->categoryHasPlans($projectTypeId);
+
+        if ($usesCategoryPlans) {
+            $duration = $data['isInstallment'] ? (int)$data['duration'] : InstallmentDiscount::OUTRIGHT;
+            $plan = $discountService->getInstallmentDuration($duration, $projectTypeId);
+
+            if ($plan && $plan->discount > 0 && $applyDefaultPaymentDiscount) {
+                $discountArr = Utilities::getDiscount($discountedAmount, $plan->discount);
+                $discountedAmount = $discountArr['amount'];
+                $appliedDiscounts[] = [
+                    "name" => $data['isInstallment'] ? $duration . " Months Installment Payment Discount" : "Full Payment Discount",
+                    "type" => $data['isInstallment'] ? OrderDiscountType::INSTALLMENT_PAYMENT->value : OrderDiscountType::FULL_PAYMENT->value,
+                    "discount" => $plan->discount,
+                    "amount" => $discountArr['amount'],
+                    "discountedAmount" => $discountArr['discountedAmount']
+                ];
+            } elseif (!$plan && !$data['isInstallment'] && $applyDefaultPaymentDiscount && $data['packageType'] == PackageType::NON_INVESTMENT->value) {
+                // No outright plan for this category (e.g. Homes): use the general full-payment discount
+                $fullPaymentDiscountObj = Discount::fullPayment();
+                if ($fullPaymentDiscountObj) {
+                    $appliedDiscount = $this->getAppliedDiscountFromDiscountObj($fullPaymentDiscountObj, $discountedAmount);
+                    $appliedDiscounts[] = $appliedDiscount;
+                    $discountedAmount = $appliedDiscount['amount'];
+                }
+            }
+
+            if ($plan && $plan->interest > 0) {
+                $interestAmount = round(($plan->interest / 100) * $discountedAmount, 2);
+                $discountedAmount += $interestAmount;
+                $interest = [
+                    "name" => $duration . " Months Installment Interest",
+                    "percentage" => $plan->interest,
+                    "amount" => $interestAmount
+                ];
+            }
+        }
+
+        if (!$usesCategoryPlans && $data['packageType'] == PackageType::NON_INVESTMENT->value && !$data['isInstallment']) {
             $fullPaymentDiscountObj =  $applyDefaultPaymentDiscount ? Discount::fullPayment() : null;
             if ($fullPaymentDiscountObj) {
                 $appliedDiscount = $this->getAppliedDiscountFromDiscountObj($fullPaymentDiscountObj, $discountedAmount);
@@ -83,8 +127,7 @@ class OrderService
             //     "discountedAmount" => $discountArr['discountedAmount']
             // ];
         }
-        if ($data['packageType'] == PackageType::NON_INVESTMENT->value && $data['isInstallment'] && $applyDefaultPaymentDiscount) {
-            $discountService = new DiscountService;
+        if (!$usesCategoryPlans && $data['packageType'] == PackageType::NON_INVESTMENT->value && $data['isInstallment'] && $applyDefaultPaymentDiscount) {
             $installment = $discountService->getInstallmentDuration($data['duration']);
             if ($installment) {
                 $discountArr = Utilities::getDiscount($discountedAmount, $installment->discount);
@@ -137,7 +180,7 @@ class OrderService
                 ];
             }
         }
-        return ["appliedDiscounts" => $appliedDiscounts, "amount" => $discountedAmount];
+        return ["appliedDiscounts" => $appliedDiscounts, "interest" => $interest, "amount" => $discountedAmount];
     }
 
     public function save($data)
@@ -157,6 +200,8 @@ class OrderService
         $order->amount_payable = $data['amountPayable'];
         $order->unit_price = $data['unitPrice'];
         if (isset($data['promoCodeId'])) $order->promo_code_id = $data['promoCodeId'];
+        if (isset($data['interestPercentage'])) $order->interest_percentage = $data['interestPercentage'];
+        if (isset($data['interestAmount'])) $order->interest_amount = $data['interestAmount'];
         $order->is_installment = $data['isInstallment'];
         if ($data['isInstallment']) {
             $order->installment_count = $data['installmentCount'];
