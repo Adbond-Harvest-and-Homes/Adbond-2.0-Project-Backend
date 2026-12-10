@@ -38,7 +38,8 @@ class PaymentPlanDiscounts extends Seeder
                 ["duration" => 12, "discount" => 0,  "interest" => 10],
             ],
             ProjectTypeEnum::HOMES->value => [
-                // No outright row: Homes outright keeps the general full-payment discount
+                // Outright and 6 months: plain price. These plans also price Homes bond packages.
+                ["duration" => 0,  "discount" => 0,  "interest" => 0],
                 ["duration" => 6,  "discount" => 0,  "interest" => 0],
                 ["duration" => 12, "discount" => 0,  "interest" => 10],
                 ["duration" => 24, "discount" => 0,  "interest" => 20],

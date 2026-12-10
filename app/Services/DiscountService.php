@@ -8,6 +8,7 @@ use app\Models\ProjectType;
 
 use app\Enums\DiscountType;
 use app\Enums\PackageType;
+use app\Enums\ProjectType as ProjectTypeEnum;
 use app\Enums\Measurement;
 
 use app\Helpers;
@@ -57,13 +58,30 @@ class DiscountService
      * The plans a client can choose for a package: its category's plans if it has any,
      * otherwise the general installment plans.
      */
+    /**
+     * Categories whose payment plans also price their bond packages. Bonds in other
+     * categories keep the bond discounts.
+     */
+    private const BOND_PLAN_CATEGORIES = [ProjectTypeEnum::HOMES->value];
+
+    /**
+     * Whether a package of this type in this category is priced by the category's plans.
+     */
+    public function usesCategoryPlans($packageType, $projectTypeId): bool
+    {
+        if (!$this->categoryHasPlans($projectTypeId)) return false;
+        if ($packageType != PackageType::BOND->value) return true;
+
+        $categoryName = ProjectType::where("id", $projectTypeId)->value("name");
+        return in_array($categoryName, self::BOND_PLAN_CATEGORIES);
+    }
+
     public function plansForPackage($package)
     {
-        // Bonds are priced with the bond discounts, not category plans
-        if ($package?->type == PackageType::BOND->value) return $this->getGeneralInstallmentDurations();
-
         $projectTypeId = $package?->project?->project_type_id;
-        if (!$this->categoryHasPlans($projectTypeId)) return $this->getGeneralInstallmentDurations();
+
+        // Bonds outside BOND_PLAN_CATEGORIES are priced with the bond discounts
+        if (!$this->usesCategoryPlans($package?->type, $projectTypeId)) return $this->getGeneralInstallmentDurations();
 
         $plans = InstallmentDiscount::with("projectType")->where("project_type_id", $projectTypeId)->orderBy("duration", "ASC")->get();
 

@@ -70,7 +70,7 @@ class OrderService
         // discount or interest, for investment and non-investment packages alike. Bonds keep their own discounts.
         $discountService = new DiscountService;
         $projectTypeId = $data['projectTypeId'] ?? null;
-        $usesCategoryPlans = $data['packageType'] != PackageType::BOND->value && $discountService->categoryHasPlans($projectTypeId);
+        $usesCategoryPlans = $discountService->usesCategoryPlans($data['packageType'], $projectTypeId);
 
         if ($usesCategoryPlans) {
             $duration = $data['isInstallment'] ? (int)$data['duration'] : InstallmentDiscount::OUTRIGHT;
@@ -142,8 +142,8 @@ class OrderService
             }
         }
 
-        //Bond Payment
-        if ($data['packageType'] == PackageType::BOND->value) {
+        //Bond Payment (bonds in a category whose plans cover bonds, e.g. Homes, are priced by those plans instead)
+        if (!$usesCategoryPlans && $data['packageType'] == PackageType::BOND->value) {
             $bondDiscountObj = ($data['isInstallment']) ? Discount::bondInstallment() : Discount::bond();
             if ($bondDiscountObj) {
                 $appliedDiscount = $this->getAppliedDiscountFromDiscountObj($bondDiscountObj, $discountedAmount);
