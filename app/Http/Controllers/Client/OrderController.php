@@ -69,7 +69,7 @@ class OrderController extends Controller
 
             // Categories with their own payment plans (Land, Agro, Homes): only those installment plans can be chosen
             $projectTypeId = $package->project?->project_type_id;
-            if ($data['isInstallment'] && $package->type != PackageType::BOND->value && $this->discountService->categoryHasPlans($projectTypeId)) {
+            if ($data['isInstallment'] && $this->discountService->usesCategoryPlans($package->type, $projectTypeId)) {
                 $duration = (int)($data['installmentCount'] ?? 0);
                 $plan = ($duration > 0) ? $this->discountService->getInstallmentDuration($duration, $projectTypeId) : null;
                 if (!$plan) {
