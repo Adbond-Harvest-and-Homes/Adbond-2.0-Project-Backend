@@ -366,9 +366,17 @@ class FileService
 
     private function getStatus($uploadedFile)
     {
-        $statusString = $uploadedFile->headers['Status'][0];
-        $status = explode(' ', $statusString);
-        return ['code'=>$status[0], 'message'=>$status[1]];
+        // Cloudinary only sends a "Status" header on some responses (not over HTTP/2), so it can't be relied on.
+        // The SDK throws on failed uploads, so a response that has the uploaded asset's id and URL succeeded.
+        $headers = array_change_key_case($uploadedFile->headers ?? [], CASE_LOWER);
+        if (!empty($headers['status'][0])) {
+            $status = explode(' ', $headers['status'][0], 2);
+            return ['code' => (int) $status[0], 'message' => $status[1] ?? ''];
+        }
+        if ($uploadedFile->offsetExists('public_id') && $uploadedFile->offsetExists('secure_url')) {
+            return ['code' => 200, 'message' => 'OK'];
+        }
+        return ['code' => 402, 'message' => 'File upload failed: no file details returned'];
     }
 
     private function getFilename($publicId)
