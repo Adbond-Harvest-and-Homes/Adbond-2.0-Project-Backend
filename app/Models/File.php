@@ -22,7 +22,16 @@ class File extends Model
 
         self::deleting(function (File $file) {
             //Storage::disk('s3')->delete($file->url);
-            cloudinary()->uploadApi()->destroy([$file->public_id]);
+            // destroy() takes one public id as a string (an array made Cloudinary reject the call).
+            // A failed remote cleanup must not block deleting the record, so it is logged instead.
+            if ($file->public_id) {
+                try {
+                    $resourceType = ($file->file_type == 'video') ? 'video' : (($file->file_type == 'image') ? 'image' : 'raw');
+                    cloudinary()->uploadApi()->destroy($file->public_id, ['resource_type' => $resourceType]);
+                } catch (\Throwable $e) {
+                    \app\Utilities::logStuff("Could not delete file " . $file->id . " (" . $file->public_id . ") from Cloudinary: " . $e->getMessage());
+                }
+            }
 
             if($file->packagePhoto) $file->packagePhoto->delete();
         });

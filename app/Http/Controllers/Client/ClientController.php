@@ -47,7 +47,10 @@ class ClientController extends Controller
                 $purpose = FilePurpose::CLIENT_PROFILE_PHOTO->value;
                 if(Auth::guard('client')->user()->photo_id) $oldPhotoId = Auth::guard('client')->user()->photo_id;
                 $res = $this->fileService->save($request->file('photo'), 'image', Auth::guard('client')->user()->id, $purpose, Client::$userType, 'client-profile-photos');
-                if($res['status'] != 200) return Utilities::error402('Sorry Photo could not be uploaded '.$res['message']);
+                if($res['status'] != 200) {
+                    DB::rollBack();
+                    return Utilities::error402('Sorry Photo could not be uploaded '.$res['message']);
+                }
 
                 $data['photoId'] = $res['file']->id;
                 $fileMeta = ["belongsId"=>Auth::guard('client')->user()->id, "belongsType"=>"app\Models\Client"];
@@ -58,7 +61,10 @@ class ClientController extends Controller
                 $purpose = FilePurpose::CLIENT_IDENTIFICATION_PHOTO->value;
                 if(Auth::guard('client')->user()->clientIdentification) $oldIdentificationPhotoId = Auth::guard('client')->user()->clientIdentification->file_id;
                 $res = $this->fileService->save($request->file('identificationPhoto'), 'image', Auth::guard('client')->user()->id, $purpose, Client::$userType, 'client-identification-photos');
-                if($res['status'] != 200) return Utilities::error402('Sorry Photo could not be uploaded '.$res['message']);
+                if($res['status'] != 200) {
+                    DB::rollBack();
+                    return Utilities::error402('Sorry, the ID photo could not be uploaded '.$res['message']);
+                }
 
                 $data['identificationFileId'] = $res['file']->id;
                 $fileMeta = ["belongsId"=>Auth::guard('client')->user()->id, "belongsType"=>"app\Models\Client"];
@@ -67,12 +73,21 @@ class ClientController extends Controller
 
             $client = $this->clientService->update($data, Auth::guard('client')->user());
 
-            // delete the old photo if it exists
-            if($oldPhotoId) $this->fileService->deleteFile($oldPhotoId);
-            // delete the old Identification photo if it exists
-            if($oldIdentificationPhotoId) $this->fileService->deleteFile($oldIdentificationPhotoId);
-
             DB::commit();
+
+            // Remove the replaced photos only once the new ones are saved, so a failure can't leave the
+            // profile pointing at a deleted file. A failed cleanup is logged and doesn't fail the update.
+            foreach ([$oldPhotoId, $oldIdentificationPhotoId] as $oldFileId) {
+                if (!$oldFileId) continue;
+                try {
+                    $this->fileService->deleteFile($oldFileId);
+                } catch (\Throwable $e) {
+                    Utilities::logStuff("Could not delete replaced file " . $oldFileId . ": " . $e->getMessage());
+                }
+            }
+
+            // Return the profile as saved (the ID relation may have been cached before the update)
+            $client->unsetRelation('clientIdentification')->unsetRelation('photo');
             return Utilities::okay("Profile Updated Successfully", new ClientBriefResource($client));
         }catch(\Exception $e){
             DB::rollBack();
