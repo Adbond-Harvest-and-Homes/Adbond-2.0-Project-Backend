@@ -218,7 +218,14 @@ class ClientService
             }
         }
 
-        if($client->kyc_status == KYCStatus::COMPLETED->value) $this->uploadDocs($client);
+        // Receipts and contracts are generated when KYC completes; a failure there must not fail the profile update.
+        if($client->kyc_status == KYCStatus::COMPLETED->value) {
+            try {
+                $this->uploadDocs($client);
+            } catch (\Throwable $e) {
+                \app\Utilities::logStuff("Could not queue documents for client " . $client->id . " after KYC completed: " . $e->getMessage() . " in " . $e->getFile() . " at Line " . $e->getLine());
+            }
+        }
         
         return $client;
     }
