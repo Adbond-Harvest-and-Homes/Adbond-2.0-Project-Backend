@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use app\Models\Order;
 use app\Models\ClientInvestment;
 use app\Models\ClientBond;
+use app\Models\Offer;
 
 use app\Enums\ClientPackageOrigin;
 
@@ -92,6 +93,7 @@ class AssetResource extends JsonResource
                     Order::class => ['discounts'],
                     ClientInvestment::class => ['order.discounts'],
                     ClientBond::class => ['order.discounts'],
+                    Offer::class => ['acceptedBid'],
                 ]);
             },
         ];
@@ -149,6 +151,12 @@ class AssetResource extends JsonResource
     {
         // if($this->purchase_complete==0) {
         if ($this->origin == ClientPackageOrigin::INVESTMENT->value || $this->origin == ClientPackageOrigin::BOND->value) return $this->purchase->order->amount_payed;
+        // An asset bought from another client: the offers table has no amount_payed, so it's the accepted bid
+        // price once the offer is fully paid, and nothing before.
+        if ($this->origin == ClientPackageOrigin::OFFER->value) {
+            if (!$this->purchase?->completed) return 0;
+            return $this->purchase->acceptedBid?->price ?? $this->purchase->price;
+        }
         return $this->purchase?->amount_payed;
         // }
         // return $this->amount;

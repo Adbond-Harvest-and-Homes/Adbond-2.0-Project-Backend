@@ -45,15 +45,18 @@ class AssetService
         if($this->filter && is_array($this->filter)) {
             $filter = $this->filter;
             if(isset($filter['text'])) {
-                $query->whereHas('package', function($packageQuery) use($filter) {
-                    $packageQuery->where("name", "LIKE", "%".$filter['text']."%")
-                    ->orWhereHas('project', function($projectQuery) use($filter) {
-                        $projectQuery->where("name", "LIKE", "%".$filter['text']."%");
+                // Grouped so the date, category and status filters below apply to every match
+                $query->where(function($textQuery) use($filter) {
+                    $textQuery->whereHas('package', function($packageQuery) use($filter) {
+                        $packageQuery->where("name", "LIKE", "%".$filter['text']."%")
+                        ->orWhereHas('project', function($projectQuery) use($filter) {
+                            $projectQuery->where("name", "LIKE", "%".$filter['text']."%");
+                        });
+                    })
+                    ->orWhereHas('client', function($clientQuery) use($filter) {
+                        $clientQuery->where("firstname", "LIKE", "%".$filter['text']."%")
+                        ->orWhere("lastname", "LIKE", "%".$filter['text']."%");
                     });
-                })
-                ->orWhereHas('client', function($clientQuery) use($filter) {
-                    $clientQuery->where("firstname", "LIKE", "%".$filter['text']."%")
-                    ->orWhere("lastname", "LIKE", "%".$filter['text']."%");
                 });
             }
             if(isset($filter['date'])) $query = $query->whereDate("created_at", $filter['date']);
@@ -70,8 +73,10 @@ class AssetService
         return $query->orderBy("created_at", "DESC")->offset($offset)->limit($perPage)->get();
     }
 
-    public function clientAssets($clientId)
+    // Leaves out sold and upgraded/downgraded assets, matching /client/assets. A switched asset's payment is
+    // carried onto its new asset, so counting the old one too would double the client's totals.
+    public function clientAssets($clientId, $with=[])
     {
-        return ClientPackage::where("sold", false)->where("client_id", $clientId)->whereHAs("purchase")->orderBy("created_at", "DESC")->get();
+        return ClientPackage::with($with)->where("sold", false)->where("upgraded", 0)->where("client_id", $clientId)->whereHas("purchase")->orderBy("created_at", "DESC")->get();
     }
 }
