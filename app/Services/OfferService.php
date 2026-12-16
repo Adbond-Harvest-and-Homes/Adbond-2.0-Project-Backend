@@ -74,7 +74,10 @@ class OfferService
             ($this->mine) ? $query->where("client_id", $this->clientId) : $query->where("client_id", "!=", $this->clientId);
         }
         if($this->sales == false) $query->whereNull("resell_order_id")->whereNull("accepted_bid_id");
-        if($this->sales == true) $query->whereNotNull("resell_order_id")->OrWhereNotNull("accepted_bid_id");
+        // Grouped so the OR stays inside the client filter above (ungrouped, it returned every client's sold offers)
+        if($this->sales == true) $query->where(function($salesQuery) {
+            $salesQuery->whereNotNull("resell_order_id")->orWhereNotNull("accepted_bid_id");
+        });
         if($this->filter && is_array($this->filter)) {
             $filter = $this->filter;
             if(isset($filter['text'])) {
@@ -114,7 +117,10 @@ class OfferService
             }
         }
         
-        $query = $query->whereNotNull("resell_order_id")->orWhere("payment_status_id", PaymentStatus::complete()->id);
+        // Grouped so the OR stays inside the client filter above
+        $query = $query->where(function($readyQuery) {
+            $readyQuery->whereNotNull("resell_order_id")->orWhere("payment_status_id", PaymentStatus::complete()->id);
+        });
 
         return $query->get();
     }
